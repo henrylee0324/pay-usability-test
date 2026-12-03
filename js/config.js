@@ -17,7 +17,7 @@ window.CONFIG = {
   SPLASH_MS: 500,
 
   // 事後說明頁顯示的聯絡方式
-  CONTACT: '（請填入研究者聯絡信箱）',
+  CONTACT: 'henrylee0324@gmail.com',
 
   // 8 個虛構商品。rel: true 為與超市結帳相關的商品（超市會賣），false 為無關的商品（3C 配件）。
   // 每位受試者在每一類各隨機看到 2 個，另外 2 個當再認干擾項。兩類的價格一一對應。
