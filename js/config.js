@@ -1,7 +1,7 @@
 // 實驗設定。正式施測前請檢查每一項。
 window.CONFIG = {
   // Google Apps Script 網頁應用程式的網址（見 README）。留空 = 測試模式，資料不上傳。
-  ENDPOINT: '',
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbxP_nOo3P8_DiLi72DP-uOZke74O1HCurBU4vE7M-tRL9H88AOZTzHzYytw1Lb99NVA/exec',
 
   // 虛構 app 名稱
   APP_NAME: '好鄰付',
