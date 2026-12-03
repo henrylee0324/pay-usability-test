@@ -1,0 +1,10 @@
+# 只公開實驗網頁本身；研究文件、後端與說明不上傳
+/reports/
+/research_notes/
+/backend/
+/README.md
+/img/CREDITS.md
+/img/p2.jpg
+/img/p5.jpg
+/img/p6.jpg
+/img/p7.jpg
