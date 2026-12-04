@@ -426,7 +426,7 @@
 
     // 4. 對 app 的評價（UMUX-LITE 與 SUS 第 7、9 題）
     Object.assign(S.ans, await form('<h2>使用感受</h2><p class="note">請依你剛才的操作經驗作答。</p>' +
-      likert('umux_1', '這個商品列表的呈現方式，讓我能有效率地找到要找的商品。') +
+      likert('umux_1', '我可以用這個商品列表很快找到指定的商品。') +
       likert('umux_2', '這個 app 很容易使用。') +
       likert('sus_7', '我想大多數人都能很快學會使用這個 app。') +
       likert('sus_9', '使用這個 app 時我覺得很有信心。')));
@@ -477,7 +477,7 @@
       likert('in_2', '令人心煩的') +
       likert('in_3', '讓我不得不看到的') +
       likert('in_4', '拖慢我找商品速度的') +
-      likert('in_5', '出現得不是時候的') +
+      likert('in_5', '打斷我瀏覽商品的') +
       likert('attn_check', '為確認你有仔細閱讀題目，本題請選擇「2」。') +
       likert('in_6', '多餘的') +
       likert('in_7', '與畫面格格不入的')));
