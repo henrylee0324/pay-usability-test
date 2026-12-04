@@ -122,9 +122,16 @@
       show('<div>' + html + '<p class="err" hidden>還有題目尚未作答，請檢查標示的題目。</p>' +
         '<button class="primary" id="next" data-auto>下一步</button></div>');
       if (after) after();
+      app.querySelectorAll('.q').forEach(function (q) {
+        q.addEventListener('input', function () { q.classList.remove('missing'); });
+        q.addEventListener('change', function () { q.classList.remove('missing'); });
+      });
       $('#next').onclick = function () {
         var v = collect();
-        if (v) resolve(v); else $('.err').hidden = false;
+        if (v) { resolve(v); return; }
+        var bad = [].filter.call(app.querySelectorAll('.q.missing[data-n]'), function (q) { return q.querySelectorAll('input:checked').length; })[0];
+        $('.err').textContent = bad ? '請剛好勾選 ' + bad.dataset.n + ' 項。' : '還有題目尚未作答，請檢查標示的題目。';
+        $('.err').hidden = false;
       };
     });
   }
@@ -525,19 +532,20 @@
       '<p>為了觀察自然狀態下的反應，我們事先只告訴你這是購物 app 的易用性測試，沒有告知之後會詢問廣告內容。找商品的用時也不會用來評比個人表現。若事先告知真實目的，大家會刻意去記廣告，就無法得到真實的結果。對此我們深感抱歉，也請不要把研究內容告訴其他可能參與的人。</p>' +
       '<p>畫面中的 app、品牌與商品皆為虛構，「商品選擇」一題僅為假設性的問題，不會實際贈送商品。你的資料完全匿名，僅用於課程報告。</p>' +
       '<p class="note">若有任何疑問，請聯絡：' + esc(C.CONTACT) + '</p>' +
-      '<p id="status" class="note">資料上傳中…</p>' +
+      '<p id="status" class="note">資料上傳中，請稍候，先不要關閉此頁面…</p>' +
       '<button class="secondary" id="retry" hidden>重新上傳</button>' +
-      '<button class="secondary" id="withdraw">我不同意，請撤回我的資料</button>' +
+      '<button class="secondary" id="withdraw" hidden>我不同意，請撤回我的資料</button>' +
       (C.ENDPOINT ? '' : '<pre class="debug" id="dump">' + esc(JSON.stringify(data, null, 1)) + '</pre>'));
     var status = $('#status'), retry = $('#retry'), withdrawn = false;
     function upload() {
-      retry.hidden = true; status.textContent = '資料上傳中…';
+      retry.hidden = true; status.textContent = '資料上傳中，請稍候，先不要關閉此頁面…';
       send({ event: 'complete', pid: data.pid, data: data }).then(function (r) {
         if (withdrawn) return;
         if (r === 'fail') { status.textContent = '資料上傳失敗，請確認網路連線後按「重新上傳」。'; retry.hidden = false; }
         else if (r === 'test') status.textContent = '測試模式：尚未設定上傳網址，資料未上傳（內容顯示於下方）。';
         else status.textContent = '資料已送出，可以關閉此頁面。';
         status.dataset.result = r;
+        $('#withdraw').hidden = false;
       });
     }
     retry.onclick = upload;
