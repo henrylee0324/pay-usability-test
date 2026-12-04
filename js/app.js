@@ -426,7 +426,7 @@
 
     // 4. 對 app 的評價（UMUX-LITE 與 SUS 第 7、9 題）
     Object.assign(S.ans, await form('<h2>使用感受</h2><p class="note">請依你剛才的操作經驗作答。</p>' +
-      likert('umux_1', '這個 app 的商品列表能滿足我找商品的需求。') +
+      likert('umux_1', '這個商品列表的呈現方式，讓我能有效率地找到要找的商品。') +
       likert('umux_2', '這個 app 很容易使用。') +
       likert('sus_7', '我想大多數人都能很快學會使用這個 app。') +
       likert('sus_9', '使用這個 app 時我覺得很有信心。')));
@@ -475,12 +475,12 @@
     Object.assign(S.ans, await form('<h2>對畫面上廣告的感受</h2><p><b>當畫面上出現廣告時，我覺得它是……</b></p>' +
       likert('in_1', '令人分心的') +
       likert('in_2', '令人心煩的') +
-      likert('in_3', '強迫我看的') +
-      likert('in_4', '妨礙我找商品的') +
-      likert('in_5', '不請自來的') +
+      likert('in_3', '讓我不得不看到的') +
+      likert('in_4', '拖慢我找商品速度的') +
+      likert('in_5', '出現得不是時候的') +
       likert('attn_check', '為確認你有仔細閱讀題目，本題請選擇「2」。') +
-      likert('in_6', '佔用畫面空間的') +
-      likert('in_7', '突兀礙眼的')));
+      likert('in_6', '多餘的') +
+      likert('in_7', '與畫面格格不入的')));
 
     // 8c. 商品選擇（行為指標）：8 個廣告商品中選 2 個，看曝光過的是否較常被選
     Object.assign(S.ans, await form('<h2>商品選擇</h2>' +
@@ -507,7 +507,7 @@
       var tg = item(t.list, t.list.target);
       rc += '<div class="block"><div style="margin:0 -20px 8px">' + adHTML(t.product) + '</div>' +
         '<p>這則廣告出現時，你正在「' + esc(t.list.title) + '」分類中找「' + esc(tg.brand + ' ' + tg.name) + '」。</p>' +
-        likert('relcheck_' + t.product.id, '這則廣告的商品，與我當時要找的商品屬於同一類。') + '</div>';
+        likert('relcheck_' + t.product.id, '這則廣告的商品，與我當時要找的商品屬於同一個商品分類（例如同為飲料、同為零食，或同為 3C 配件）。') + '</div>';
     });
     Object.assign(S.ans, await form(rc));
 
