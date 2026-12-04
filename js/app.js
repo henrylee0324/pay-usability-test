@@ -148,21 +148,23 @@
   function assign() {
     var forced = DEBUG && qs.get('pos');
     S.position = (forced === 'fixed' || forced === 'feed') ? forced : (Math.random() < 0.5 ? 'fixed' : 'feed');
-    // 廣告商品：每類（g 超市／t 3C）4 個，隨機 2 個曝光、2 個當再認干擾項。
-    var pool = {
-      g: shuffle(C.PRODUCTS.filter(function (p) { return p.cat === 'g'; })),
-      t: shuffle(C.PRODUCTS.filter(function (p) { return p.cat === 't'; }))
-    };
-    // 相關性：4 份列表（2 份超市、2 份 3C）各用一次。每一類列表中，隨機一份配同類廣告（相關）、另一份配異類廣告（無關）。
-    // 因此每個廣告商品在不同受試者身上會輪流擔任相關與無關，商品本身的差異不會與相關性混在一起。
-    var plan = [];
+    // 4 份列表各用一次。每一大類（g 食品／t 3C）的兩份列表中，隨機一份配「相關」廣告、另一份配「無關」廣告。
+    // 相關廣告：與該列表同小類（飲料列表配飲料廣告、零食列表配零食廣告）的商品中隨機取 1 個。
+    // 無關廣告：另一大類剩下的商品中隨機取 1 個。每個商品擔任相關與無關的機率相同（各 1/4），其餘 2 個當再認干擾項。
+    var pool = { g: [], t: [] }, plan = [], relList = {}, irrList = {}, relAd = {}, irrAd = {};
     ['g', 't'].forEach(function (cat) {
       var lists = shuffle(C.LISTS.filter(function (l) { return l.cat === cat; }));
-      plan.push({ list: lists[0], adCat: cat }, { list: lists[1], adCat: cat === 'g' ? 't' : 'g' });
+      relList[cat] = lists[0]; irrList[cat] = lists[1];
+      var all = C.PRODUCTS.filter(function (p) { return p.cat === cat; });
+      relAd[cat] = shuffle(all.filter(function (p) { return p.sub === lists[0].sub; }))[0];
+      var rest = shuffle(all.filter(function (p) { return p !== relAd[cat]; }));
+      irrAd[cat] = rest[0]; pool[cat] = rest.slice(1);
     });
-    S.targets = shuffle(plan).map(function (x) {
-      return { product: pool[x.adCat].pop(), list: x.list, type: x.adCat === x.list.cat ? 'rel' : 'irr' };
+    ['g', 't'].forEach(function (cat) {
+      var other = cat === 'g' ? 't' : 'g';
+      plan.push({ product: relAd[cat], list: relList[cat], type: 'rel' }, { product: irrAd[other], list: irrList[cat], type: 'irr' });
     });
+    S.targets = shuffle(plan);
     S.foils = shuffle(pool.g.concat(pool.t)).map(function (p) { return { product: p }; });
     S.cart = 0;
   }
