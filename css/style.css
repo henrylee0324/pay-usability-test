@@ -115,6 +115,8 @@ pre.debug { font-size: 11px; white-space: pre-wrap; word-break: break-all; backg
 .done { font-size: 20px; font-weight: 700; color: #0f8a7e; margin-bottom: 6px; }
 
 #toast {
-  position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 40;
+  position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 40;
   background: #1f2933e6; color: #fff; font-size: 14px; padding: 8px 14px; border-radius: 18px; white-space: nowrap;
 }
+
+.peek { margin-left: 8px; height: 28px; padding: 0 10px; border: 1px solid #cbd2d9; border-radius: 14px; background: #fff; color: #3e4c59; font-size: 12px; width: auto; }
