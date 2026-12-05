@@ -279,8 +279,11 @@
               '<div class="timing">正確答案是「' + esc(target.brand + ' ' + target.name) + '」（' + esc(target.spec) + '，$' + target.price + '）。正式任務不會顯示答案。</div>');
             show('<div class="paypage"><div class="paybody center-all"><div class="okmark">✓</div><div class="done">已加入購物車</div>' +
               '<div class="goal plain"><div class="thumb">' + pic(got) + '</div><div><b>' + esc(got.brand) + ' ' + esc(got.name) + '</b>' +
-              '<small>' + esc(got.spec) + '　$' + got.price + '</small></div></div>' + fb + '</div></div>', 'phone');
-            setTimeout(function () { resolve(rec); }, type === 'practice' ? 3200 : 1400);
+              '<small>' + esc(got.spec) + '　$' + got.price + '</small></div></div>' + fb +
+              (type === 'practice' ? '<button class="primary" id="cont" data-auto style="margin-top:18px">繼續</button>' : '') + '</div></div>', 'phone');
+            // 練習回合停在答案頁，按「繼續」才往下；正式回合自動前進。
+            if (type === 'practice') $('#cont').onclick = function () { resolve(rec); };
+            else setTimeout(function () { resolve(rec); }, 1400);
           } else if (e.target.closest('[data-peek]')) {
             rec.peeks++; toast('任務：' + list.task, 3000);
           } else if (e.target.closest('.ad')) {
