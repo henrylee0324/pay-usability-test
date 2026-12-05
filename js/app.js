@@ -212,7 +212,7 @@
       '<header class="topbar"><span class="iconbtn" data-fn="back">' + ic('back') + '</span>' +
       '<div class="search" data-fn="search">' + ic('search') + '<span>搜尋商品</span></div>' +
       '<span class="iconbtn cartbtn" data-fn="cart">' + ic('cart') + (S.cart ? '<i>' + S.cart + '</i>' : '') + '</span></header>' +
-      '<div class="catbar"><b>' + esc(list.title) + '</b><span>共 ' + order.length + ' 項商品</span><span class="sort" data-fn="sort">' + ic('filter') + '篩選</span><button class="peek" data-peek>查看任務</button></div>' +
+      '<div class="catbar"><b>' + esc(list.title) + '</b><span>共 ' + order.length + ' 項商品</span><span class="sort" data-fn="sort">' + ic('filter') + '篩選</span><span class="selbar" id="selbar" hidden></span><button class="peek" data-peek>查看任務</button></div>' +
       '<div class="plist" id="plist">' + rows + '<div class="pend">已顯示全部商品</div></div>' +
       (S.position === 'fixed' ? ad : '') +
       '<nav class="tabbar">' + TABS.map(function (t, i) {
@@ -221,7 +221,8 @@
   }
 
   // 一個回合：任務卡 → 啟動畫面 → 商品列表（含廣告）→ 比較後選出符合條件且最便宜的商品 → 完成畫面
-  // 只能選一次，選錯不提示（練習回合除外），只記錄對錯。
+  // 按「加入」後商品進購物車，可按「移除」更換；按「完成」才送出。選錯不提示（練習回合除外），只記錄對錯。
+  // 選取狀態顯示在列表上方的分類列（高度不變），不會推擠列表，也不會遮住任何一組的廣告。
   function runRound(label, list, product, type) {
     var target = item(list, list.target), n = list.items.length;
     // 4 個候選商品隨機分到列表的四段各一個，段內位置隨機；其餘商品隨機填入。
@@ -233,12 +234,12 @@
     var rest = shuffle(list.items.map(function (x) { return x[0]; }).filter(function (id) { return list.cands.indexOf(id) < 0; }));
     for (var j = 0; j < n; j++) if (!order[j]) order[j] = rest.shift();
     var rec = { product: product.id, type: type, list: list.id, target: target.id, target_pos: order.indexOf(target.id) + 1,
-                picked: '', correct: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0 };
+                picked: '', correct: 0, first_pick: '', first_pick_ms: '', removes: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0 };
     return new Promise(function (resolve) {
       show('<div class="scenario"><div class="round">' + label + '</div>' +
         '<div class="box">請在「' + esc(C.APP_NAME) + '」的<b>' + esc(list.title) + '</b>分類中，找出下面這項商品並<b>加入購物車</b>：' +
         '<div class="goal"><div><b>' + esc(list.task) + '</b>' +
-        '<small>列表中有多個品牌，請看完整份列表、比較後再選。只能選一次。</small></div></div></div>' +
+        '<small>列表中有多個品牌，請看完整份列表、比較後再選。選好後按「完成」送出。</small></div></div></div>' +
         '<button class="primary" id="go" data-auto>開始</button></div>', 'phone');
       $('#go').onclick = function () {
         show('<div class="splash"><div class="logo">' + esc(C.APP_NAME) + '</div><div class="spin"></div></div>', 'phone');
@@ -265,15 +266,37 @@
         }, 100);
         if (AUTO) setTimeout(function () {
           var b = app.querySelector('[data-add="' + target.id + '"]');
-          b.scrollIntoView({ block: 'center' }); setTimeout(function () { b.click(); }, 150);
+          b.scrollIntoView({ block: 'center' });
+          setTimeout(function () { b.click(); setTimeout(function () { $('[data-done]').click(); }, 150); }, 150);
         }, 350);
+        var sel = null;
+        // 更新選取狀態：該列按鈕變成「移除」，分類列顯示已選商品與「完成」鈕。
+        function paint() {
+          app.querySelectorAll('[data-add]').forEach(function (b) {
+            var on = b.dataset.add === sel;
+            b.textContent = on ? '移除' : '加入'; b.classList.toggle('rm', on);
+          });
+          var bar = $('#selbar'), cat = $('.catbar');
+          cat.classList.toggle('picked', !!sel);
+          bar.hidden = !sel;
+          if (sel) { var it = item(list, sel); bar.innerHTML = '已選：<b>' + esc(it.brand + ' ' + it.name) + '</b><button class="donebtn" data-done>完成</button>'; }
+          $('.cartbtn').innerHTML = ic('cart') + (sel ? '<i>1</i>' : '');
+        }
         $('#shop').onclick = function (e) {
           var add = e.target.closest('[data-add]');
+          if (done) return;
           if (add) {
-            if (done) return;
+            if (sel === add.dataset.add) { sel = null; rec.removes++; paint(); }
+            else if (sel) toast('購物車已有 1 項商品，要更換請先按「移除」');
+            else {
+              sel = add.dataset.add;
+              if (!rec.first_pick) { rec.first_pick = sel; rec.first_pick_ms = Math.round(performance.now() - t0); }
+              paint();
+            }
+          } else if (e.target.closest('[data-done]')) {
             done = true; clearInterval(timer);
             rec.task_ms = Math.round(performance.now() - t0);
-            rec.picked = add.dataset.add; rec.correct = rec.picked === target.id ? 1 : 0;
+            rec.picked = sel; rec.correct = rec.picked === target.id ? 1 : 0;
             var got = item(list, rec.picked);
             var fb = type !== 'practice' ? '' : (rec.correct ? '<div class="timing">答對了，這就是符合條件且最便宜的商品。</div>' :
               '<div class="timing">正確答案是「' + esc(target.brand + ' ' + target.name) + '」（' + esc(target.spec) + '，$' + target.price + '）。正式任務不會顯示答案。</div>');
@@ -319,7 +342,7 @@
       d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'list'] = r.list; d[k + 'relevance'] = t.type;
       d[k + 'target'] = r.target; d[k + 'target_pos'] = r.target_pos;
       d[k + 'task_ms'] = r.task_ms; d[k + 'ad_view_ms'] = r.ad_view_ms; d[k + 'ad_seen'] = r.ad_seen;
-      d[k + 'scroll_max'] = r.scroll_max; d[k + 'picked'] = r.picked; d[k + 'correct'] = r.correct; d[k + 'peeks'] = r.peeks;
+      d[k + 'scroll_max'] = r.scroll_max; d[k + 'picked'] = r.picked; d[k + 'correct'] = r.correct; d[k + 'first_pick'] = r.first_pick; d[k + 'first_pick_ms'] = r.first_pick_ms; d[k + 'removes'] = r.removes; d[k + 'peeks'] = r.peeks;
       d[k + 'ad_clicks'] = r.ad_clicks; d[k + 'other_clicks'] = r.other_clicks;
       d[k + 'recog'] = rec;
       d[k + 'price_correct'] = rec ? (String(a['price_' + p.id]) === String(p.price) ? 1 : 0) : '';
@@ -340,6 +363,7 @@
     d.hits_rel = hitsRel; d.hits_irr = hitsIrr;
     d.gift_selected = chosen.join(','); d.chosen_exposed = chosenExp;
     d.n_correct = S.rounds.reduce(function (n, r) { return n + r.correct; }, 0);
+    d.low_accuracy = d.n_correct <= 1 ? 1 : 0;   // 排除標準：4 回合只答對 0 或 1 回合
 
     ['umux_1', 'umux_2', 'sus_7', 'sus_9', 'saw_ads', 'recall_text',
      'att_1', 'att_2', 'att_3', 'av_1', 'av_2', 'av_3',
@@ -413,7 +437,7 @@
     await info('<h2>操作說明</h2>' +
       '<p>我們正在測試購物 app「' + esc(C.APP_NAME) + '」的商品列表介面，想了解使用者在裡面<b>挑選商品的過程與感受</b>。</p>' +
       '<p>你會完成 1 次練習與 4 次正式任務。每次會先給你一個條件（例如「容量至少 900 ml、價格最低的鮮乳」），請在商品列表中<b>比較各項商品</b>，找出符合條件的那一項，按下「加入」放進購物車。</p>' +
-      '<p>每次<b>只能選一次</b>，選了就不能更改，請看完整份列表再決定。不需要趕時間。</p>' +
+      '<p>按「加入」後，如果想換，可以按同一項商品的「<b>移除</b>」再選別的。確定後請按列表上方的「<b>完成</b>」送出，送出後就不能更改。不需要趕時間。</p>' +
       '<p>這是測試版，<b>只開放商品列表</b>：請直接上下滑動列表來找商品。搜尋、篩選、購物車等其他功能尚未開放，點了不會有作用。</p>' +
       '<p>如果途中忘記條件，可以按列表上方的「<b>查看任務</b>」。</p>' +
       '<p>先進行 1 次練習，練習結束時會告訴你正確答案。</p>', '開始練習');
