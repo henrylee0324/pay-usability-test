@@ -128,3 +128,11 @@ pre.debug { font-size: 11px; white-space: pre-wrap; word-break: break-all; backg
 .selbar b { font-size: 15px; color: #1f2933; overflow: hidden; text-overflow: ellipsis; }
 .selbar[hidden] { display: none; }
 .donebtn { flex: none; margin-left: auto; width: auto; height: 30px; padding: 0 16px; border: 0; border-radius: 15px; background: #0f8a7e; color: #fff; font-size: 14px; font-weight: 700; }
+
+.shop { position: relative; }
+.cartpage { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #f5f7fa; }
+.carttitle { flex: 1; color: #fff; font-size: 17px; font-weight: 700; }
+.cartempty { padding: 60px 20px; text-align: center; color: #7b8794; }
+.cartfoot { margin-top: auto; padding: 14px 16px 20px; background: #fff; border-top: 1px solid #e4e7eb; }
+.carttotal { margin-bottom: 10px; text-align: right; font-size: 15px; color: #3e4c59; }
+.carttotal b { font-size: 20px; color: #1f2933; }
