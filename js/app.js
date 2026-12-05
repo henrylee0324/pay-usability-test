@@ -186,7 +186,7 @@
 
   function item(list, id) {
     var it = list.items.filter(function (x) { return x[0] === id; })[0];
-    return { id: it[0], brand: it[1], name: it[2], price: it[3], icon: it[4], img: C.LIST_IMG ? 'img/l/' + it[0] + '.jpg' : '' };
+    return { id: it[0], brand: it[1], name: it[2], price: it[3], icon: it[4], spec: it[5] || '', img: C.LIST_IMG ? 'img/l/' + it[0] + '.jpg' : '' };
   }
   function pic(p) { return p.img ? '<img src="' + esc(p.img) + '" alt="">' : esc(p.icon); }
 
@@ -194,11 +194,12 @@
   function adHTML(p) {
     return '<div class="ad" id="ad"><div class="ad-icon">' + pic(p) + '</div><div class="ad-body">' +
       '<div class="ad-title">' + esc(p.brand) + ' ' + esc(p.name) + '</div>' +
+      '<div class="pspec">' + esc(p.spec || '') + '</div>' +
       '<div class="ad-copy">特價 $' + p.price + '</div></div><span class="ad-tag">廣告</span></div>';
   }
   function rowHTML(p) {
     return '<div class="prow" data-id="' + p.id + '"><div class="thumb">' + pic(p) + '</div><div class="pinfo">' +
-      '<div class="pname">' + esc(p.brand) + ' ' + esc(p.name) + '</div><div class="pprice">$' + p.price + '</div></div>' +
+      '<div class="pname">' + esc(p.brand) + ' ' + esc(p.name) + '</div><div class="pspec">' + esc(p.spec) + '</div><div class="pprice">$' + p.price + '</div></div>' +
       '<button class="add" data-add="' + p.id + '">加入</button></div>';
   }
   // 商品列表頁。order 為商品編號的呈現順序。
@@ -219,21 +220,25 @@
       }).join('') + '</nav></div>';
   }
 
-  // 一個回合：任務卡 → 啟動畫面 → 商品列表（含廣告）→ 找到指定商品並加入購物車 → 完成畫面
+  // 一個回合：任務卡 → 啟動畫面 → 商品列表（含廣告）→ 比較後選出符合條件且最便宜的商品 → 完成畫面
+  // 只能選一次，選錯不提示（練習回合除外），只記錄對錯。
   function runRound(label, list, product, type) {
-    var target = item(list, list.target);
-    // 目標商品排在廣告之後、需要往下滑才看得到的位置；其餘商品隨機排列。
-    var others = shuffle(list.items.map(function (x) { return x[0]; }).filter(function (id) { return id !== target.id; }));
-    var pos = Math.min(others.length, C.TARGET_POS[0] + Math.floor(Math.random() * (C.TARGET_POS[1] - C.TARGET_POS[0] + 1)));
-    var order = others.slice(0, pos).concat([target.id], others.slice(pos));
-    var rec = { product: product.id, type: type, list: list.id, target: target.id, target_pos: pos + 1,
-                wrong_adds: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0 };
+    var target = item(list, list.target), n = list.items.length;
+    // 4 個候選商品隨機分到列表的四段各一個，段內位置隨機；其餘商品隨機填入。
+    var order = new Array(n), cands = shuffle(list.cands);
+    cands.forEach(function (id, i) {
+      var lo = Math.floor(i * n / 4), hi = Math.floor((i + 1) * n / 4) - 1;
+      order[lo + Math.floor(Math.random() * (hi - lo + 1))] = id;
+    });
+    var rest = shuffle(list.items.map(function (x) { return x[0]; }).filter(function (id) { return list.cands.indexOf(id) < 0; }));
+    for (var j = 0; j < n; j++) if (!order[j]) order[j] = rest.shift();
+    var rec = { product: product.id, type: type, list: list.id, target: target.id, target_pos: order.indexOf(target.id) + 1,
+                picked: '', correct: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0 };
     return new Promise(function (resolve) {
       show('<div class="scenario"><div class="round">' + label + '</div>' +
-        '<div class="box">請在「' + esc(C.APP_NAME) + '」的<b>' + esc(list.title) + '</b>分類中，找到下面這項商品並<b>加入購物車</b>：' +
-        '<div class="goal"><div class="thumb">' + pic(target) + '</div><div><b>' + esc(target.brand) + ' ' + esc(target.name) + '</b>' +
-        '<small>注意品牌，列表中有其他品牌的同類商品</small></div></div></div>' +
-        '<p class="note" style="margin-top:10px">按下後開始計時，請盡快且正確地完成。</p>' +
+        '<div class="box">請在「' + esc(C.APP_NAME) + '」的<b>' + esc(list.title) + '</b>分類中，找出下面這項商品並<b>加入購物車</b>：' +
+        '<div class="goal"><div><b>' + esc(list.task) + '</b>' +
+        '<small>列表中有多個品牌，請看完整份列表、比較後再選。只能選一次。</small></div></div></div>' +
         '<button class="primary" id="go" data-auto>開始</button></div>', 'phone');
       $('#go').onclick = function () {
         show('<div class="splash"><div class="logo">' + esc(C.APP_NAME) + '</div><div class="spin"></div></div>', 'phone');
@@ -265,17 +270,19 @@
         $('#shop').onclick = function (e) {
           var add = e.target.closest('[data-add]');
           if (add) {
-            if (add.dataset.add !== target.id) { rec.wrong_adds++; toast('這不是指定的商品'); return; }
+            if (done) return;
             done = true; clearInterval(timer);
             rec.task_ms = Math.round(performance.now() - t0);
-            S.cart++;
+            rec.picked = add.dataset.add; rec.correct = rec.picked === target.id ? 1 : 0;
+            var got = item(list, rec.picked);
+            var fb = type !== 'practice' ? '' : (rec.correct ? '<div class="timing">答對了，這就是符合條件且最便宜的商品。</div>' :
+              '<div class="timing">正確答案是「' + esc(target.brand + ' ' + target.name) + '」（' + esc(target.spec) + '，$' + target.price + '）。正式任務不會顯示答案。</div>');
             show('<div class="paypage"><div class="paybody center-all"><div class="okmark">✓</div><div class="done">已加入購物車</div>' +
-              '<div class="goal plain"><div class="thumb">' + pic(target) + '</div><div><b>' + esc(target.brand) + ' ' + esc(target.name) + '</b>' +
-              '<small>$' + target.price + '</small></div></div>' +
-              '<div class="timing">本次用時 <b>' + (rec.task_ms / 1000).toFixed(1) + '</b> 秒</div></div></div>', 'phone');
-            setTimeout(function () { resolve(rec); }, 1600);
+              '<div class="goal plain"><div class="thumb">' + pic(got) + '</div><div><b>' + esc(got.brand) + ' ' + esc(got.name) + '</b>' +
+              '<small>' + esc(got.spec) + '　$' + got.price + '</small></div></div>' + fb + '</div></div>', 'phone');
+            setTimeout(function () { resolve(rec); }, type === 'practice' ? 3200 : 1400);
           } else if (e.target.closest('[data-peek]')) {
-            rec.peeks++; toast('要找的商品：' + target.brand + ' ' + target.name, 2500);
+            rec.peeks++; toast('任務：' + list.task, 3000);
           } else if (e.target.closest('.ad')) {
             rec.ad_clicks++; toast('測試版尚未開放此功能');
           } else if (e.target.closest('[data-fn]')) {
@@ -283,16 +290,6 @@
           }
         };
       }
-    });
-  }
-
-  // 每回合結束後的簡短評分：拉開回合之間的間隔，並配合易用性測試的說詞。題目不可提到廣告。
-  function rateRound(rec) {
-    return form('<h2>這次找商品的感受</h2>' +
-      likert('smooth', '這次找商品的過程很順暢。') +
-      likert('easy', '這次要找的商品很容易找到。')).then(function (v) {
-      rec.smooth = v.smooth; rec.easy = v.easy;
-      return rec;
     });
   }
 
@@ -309,7 +306,7 @@
     d.prior_starts = S.priorStarts;
     d.vw = window.innerWidth; d.vh = window.innerHeight; d.dpr = window.devicePixelRatio || 1;
     d.ua = navigator.userAgent;
-    d.practice_task_ms = S.practice.task_ms; d.practice_ad_view_ms = S.practice.ad_view_ms;
+    d.practice_task_ms = S.practice.task_ms; d.practice_ad_view_ms = S.practice.ad_view_ms; d.practice_correct = S.practice.correct;
 
     var hits = 0, hitsRel = 0, hitsIrr = 0, chosenExp = 0;
     S.targets.forEach(function (t, i) {
@@ -319,9 +316,8 @@
       d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'list'] = r.list; d[k + 'relevance'] = t.type;
       d[k + 'target'] = r.target; d[k + 'target_pos'] = r.target_pos;
       d[k + 'task_ms'] = r.task_ms; d[k + 'ad_view_ms'] = r.ad_view_ms; d[k + 'ad_seen'] = r.ad_seen;
-      d[k + 'scroll_max'] = r.scroll_max; d[k + 'wrong_adds'] = r.wrong_adds; d[k + 'peeks'] = r.peeks;
+      d[k + 'scroll_max'] = r.scroll_max; d[k + 'picked'] = r.picked; d[k + 'correct'] = r.correct; d[k + 'peeks'] = r.peeks;
       d[k + 'ad_clicks'] = r.ad_clicks; d[k + 'other_clicks'] = r.other_clicks;
-      d[k + 'smooth'] = r.smooth; d[k + 'easy'] = r.easy;
       d[k + 'recog'] = rec;
       d[k + 'price_correct'] = rec ? (String(a['price_' + p.id]) === String(p.price) ? 1 : 0) : '';
       RATINGS.forEach(function (x) { d[k + x] = a[x + '_' + p.id]; });
@@ -340,6 +336,7 @@
     d.hits = hits; d.false_alarms = fa; d.recog_score = hits - fa;
     d.hits_rel = hitsRel; d.hits_irr = hitsIrr;
     d.gift_selected = chosen.join(','); d.chosen_exposed = chosenExp;
+    d.n_correct = S.rounds.reduce(function (n, r) { return n + r.correct; }, 0);
 
     ['umux_1', 'umux_2', 'sus_7', 'sus_9', 'saw_ads', 'recall_text',
      'att_1', 'att_2', 'att_3', 'av_1', 'av_2', 'av_3',
@@ -401,32 +398,34 @@
     // 1. 知情同意
     await info('<h1>購物 App 易用性測試</h1>' +
       '<p>你好，我們是修習研究方法課程的學生，正在進行一項關於購物 app 介面易用性的研究。</p>' +
-      '<p>你將操作一個測試版的購物 app 完成幾次找商品的任務，並回答一些問題，全程約 8 到 10 分鐘。</p>' +
-      '<p>本研究完全匿名，不會蒐集可辨識個人身分的資料，結果僅用於課程報告。你可以隨時關閉頁面退出，不會有任何影響。</p>' +
-      '<p class="note">請在安靜、不被打擾的環境下一次完成，過程中請勿重新整理頁面。</p>', '我同意參與，開始');
+      '<p>你將操作一個測試版的購物 app 完成幾次找商品的任務，並回答一些問題，全程約 6 分鐘。</p>' +
+      '<p><b>資料上傳說明：</b>你的操作紀錄與作答內容（包含最後的年齡層、性別等基本資料）會上傳並儲存，供本課程的研究分析使用。本研究完全匿名，不會蒐集姓名、帳號或其他可辨識個人身分的資料，結果僅用於課程報告。</p>' +
+      '<p>你可以隨時關閉頁面退出，中途退出的資料不會被使用，也不會有任何影響。</p>' +
+      '<p class="note">請在安靜、不被打擾的環境下一次完成，過程中請勿重新整理頁面。</p>', '我同意參與並上傳作答資料，開始');
     S.priorStarts = parseInt(store('hci_starts2') || '0', 10);
     store('hci_starts2', String(S.priorStarts + 1));
     send({ event: 'start', pid: S.pid, position: S.position });
 
     // 2. 說明與練習
     await info('<h2>操作說明</h2>' +
-      '<p>我們正在測試購物 app「' + esc(C.APP_NAME) + '」的商品列表介面，想了解使用者在裡面<b>找商品的速度與感受</b>。</p>' +
-      '<p>你會完成 1 次練習與 4 次正式任務。每次會先告訴你要找哪一項商品，接著請在商品列表中<b>盡快且正確地</b>找到它，按下「加入」放進購物車，系統會記錄每次花費的時間。</p>' +
+      '<p>我們正在測試購物 app「' + esc(C.APP_NAME) + '」的商品列表介面，想了解使用者在裡面<b>挑選商品的過程與感受</b>。</p>' +
+      '<p>你會完成 1 次練習與 4 次正式任務。每次會先給你一個條件（例如「容量至少 900 ml、價格最低的鮮乳」），請在商品列表中<b>比較各項商品</b>，找出符合條件的那一項，按下「加入」放進購物車。</p>' +
+      '<p>每次<b>只能選一次</b>，選了就不能更改，請看完整份列表再決定。不需要趕時間。</p>' +
       '<p>這是測試版，<b>只開放商品列表</b>：請直接上下滑動列表來找商品。搜尋、篩選、購物車等其他功能尚未開放，點了不會有作用。</p>' +
-      '<p>如果途中忘記要找什麼，可以按列表上方的「<b>查看任務</b>」。</p>' +
-      '<p>每次任務後會請你簡單評分。先進行 1 次練習。</p>', '開始練習');
-    S.practice = await rateRound(await runRound('練習回合', C.PRACTICE_LIST, C.FILLER_AD, 'practice'));
+      '<p>如果途中忘記條件，可以按列表上方的「<b>查看任務</b>」。</p>' +
+      '<p>先進行 1 次練習，練習結束時會告訴你正確答案。</p>', '開始練習');
+    S.practice = await runRound('練習回合', C.PRACTICE_LIST, C.FILLER_AD, 'practice');
 
     // 3. 正式 4 回合
-    await info('<h2>練習結束</h2><p>接下來是正式的 4 次任務，請盡快且正確地找到指定的商品。</p>', '開始正式回合');
+    await info('<h2>練習結束</h2><p>接下來是正式的 4 次任務。正式任務不會顯示答案，請仔細比較後再選。</p>', '開始正式回合');
     for (var i = 0; i < 4; i++) {
       var t = S.targets[i];
-      S.rounds.push(await rateRound(await runRound('第 ' + (i + 1) + ' / 4 回合', t.list, t.product, t.type)));
+      S.rounds.push(await runRound('第 ' + (i + 1) + ' / 4 回合', t.list, t.product, t.type));
     }
 
     // 4. 對 app 的評價（UMUX-LITE 與 SUS 第 7、9 題）
     Object.assign(S.ans, await form('<h2>使用感受</h2><p class="note">請依你剛才的操作經驗作答。</p>' +
-      likert('umux_1', '我可以用這個商品列表很快找到指定的商品。') +
+      likert('umux_1', '我可以用這個商品列表很快找到符合條件的商品。') +
       likert('umux_2', '這個 app 很容易使用。') +
       likert('sus_7', '我想大多數人都能很快學會使用這個 app。') +
       likert('sus_9', '使用這個 app 時我覺得很有信心。')));
@@ -438,9 +437,9 @@
 
     // 6. 再認
     var options = shuffle(C.PRODUCTS).map(function (p) { return [p.id, p.brand + ' ' + p.name]; });
-    options.push(['none', '以上都沒有看過']);
+    options.push(['none', '以上我都沒有印象']);
     Object.assign(S.ans, await form('<h2>廣告商品辨認</h2>' +
-      choice('recog', '以下哪些商品的<b>廣告</b>曾出現在剛才的 app 畫面中？（可複選）<br><span class="note">指的是標有「廣告」的橫幅，不是你要找的商品，也不是列表中的一般商品。</span>', options, true), function () {
+      choice('recog', '以下哪些商品的<b>廣告</b>曾出現在剛才的 app 畫面中？（可複選）<br><span class="note">指的是標有「廣告」的橫幅，不是列表中的一般商品。</span>', options, true), function () {
       $('.q').addEventListener('change', function (e) {
         var none = e.target.value === 'none';
         if (!e.target.checked) return;
@@ -463,7 +462,7 @@
     }
 
     // 8a. 對廣告的注意（Laczniak et al., 1989）與廣告迴避（Cho & Cheon, 2004，認知迴避）
-    Object.assign(S.ans, await form('<h2>對畫面上廣告的注意</h2><p class="note">請回想剛才找商品時的情形作答。</p>' +
+    Object.assign(S.ans, await form('<h2>對畫面上廣告的注意</h2><p class="note">請回想剛才挑選商品時的情形作答。</p>' +
       likert('att_1', '找商品時，你對畫面上的廣告投入了多少注意？', '完全沒有', '非常多') +
       likert('att_2', '找商品時，你有多專注在畫面上的廣告？', '完全沒有', '非常多') +
       likert('att_3', '找商品時，你有多留意到畫面上的廣告？', '完全沒有', '非常多') +
@@ -504,26 +503,24 @@
     // 9b. 操弄檢核：曝光過的 4 則廣告與當時任務的相關性。放在所有廣告評價之後，避免洩漏哪些廣告曾經出現。
     var rc = '<h2>廣告與任務的關係</h2><p class="note">以下 4 則廣告曾出現在剛才的任務中。</p>';
     S.targets.forEach(function (t) {
-      var tg = item(t.list, t.list.target);
       rc += '<div class="block"><div style="margin:0 -20px 8px">' + adHTML(t.product) + '</div>' +
-        '<p>這則廣告出現時，你正在「' + esc(t.list.title) + '」分類中找「' + esc(tg.brand + ' ' + tg.name) + '」。</p>' +
+        '<p>這則廣告出現時，你正在「' + esc(t.list.title) + '」分類中找「' + esc(t.list.task) + '」。</p>' +
         likert('relcheck_' + t.product.id, '這則廣告的商品，與我當時要找的商品屬於同一個商品分類（例如同為飲料、同為零食，或同為 3C 配件）。') + '</div>';
     });
     Object.assign(S.ans, await form(rc));
 
-    // 10. 背景資料
-    Object.assign(S.ans, await form('<h2>基本資料</h2>' +
-      '<div class="q" data-name="age" data-type="num"><p class="qt">你的年齡（歲）</p>' +
-      '<input type="number" name="age" inputmode="numeric" min="10" max="99"></div>' +
-      choice('gender', '你的性別', [['f', '女'], ['m', '男'], ['o', '其他'], ['na', '不願透露']]) +
-      choice('shop_freq', '你平常使用購物或外送 app（如蝦皮、momo、Uber Eats 等）的頻率？',
-        [['5', '幾乎每天'], ['4', '每週數次'], ['3', '每月數次'], ['2', '很少使用'], ['1', '從未使用']])));
-
-    // 11. 探測題
-    Object.assign(S.ans, await form('<h2>最後兩題</h2>' +
+    // 10. 探測題
+    Object.assign(S.ans, await form('<h2>關於這個研究</h2>' +
       textarea('probe_text', '你覺得這個研究主要想了解什麼？') +
       choice('expected_test', '在被問到「畫面上有沒有出現廣告」之前，你是否已經預期之後會被問到廣告的內容？',
         [['yes', '是'], ['no', '否'], ['unsure', '不確定']])));
+
+    // 11. 背景資料（放在最後）
+    Object.assign(S.ans, await form('<h2>基本資料</h2>' +
+      choice('age', '你的年齡', [['18-19', '18–19 歲'], ['20-24', '20–24 歲'], ['25-29', '25–29 歲'], ['30-39', '30–39 歲'], ['40-49', '40–49 歲'], ['50+', '50 歲以上'], ['na', '不願透露']]) +
+      choice('gender', '你的性別', [['f', '女'], ['m', '男'], ['o', '其他'], ['na', '不願透露']]) +
+      choice('shop_freq', '你平常使用購物或外送 app（如蝦皮、momo、Uber Eats 等）的頻率？',
+        [['5', '幾乎每天'], ['4', '每週數次'], ['3', '每月數次'], ['2', '很少使用'], ['1', '從未使用']])));
 
     // 12. 事後說明與上傳
     var data = buildData();
@@ -534,8 +531,8 @@
 
   function debrief(data) {
     show('<h1>感謝你的參與</h1>' +
-      '<p>在此向你說明本研究的真實目的：我們想了解在使用者有明確目標（例如趕著找到某項商品）的情況下，<b>廣告是固定在畫面上還是混在商品列表之中，以及廣告商品與要找的商品是否相關，如何影響人們對廣告的記憶與感受</b>。</p>' +
-      '<p>為了觀察自然狀態下的反應，我們事先只告訴你這是購物 app 的易用性測試，沒有告知之後會詢問廣告內容。找商品的用時也不會用來評比個人表現。若事先告知真實目的，大家會刻意去記廣告，就無法得到真實的結果。對此我們深感抱歉，也請不要把研究內容告訴其他可能參與的人。</p>' +
+      '<p>在此向你說明本研究的真實目的：我們想了解在使用者有明確目標（例如要挑出符合條件的商品）的情況下，<b>廣告是固定在畫面上還是混在商品列表之中，以及廣告商品與要找的商品是否相關，如何影響人們對廣告的記憶與感受</b>。</p>' +
+      '<p>為了觀察自然狀態下的反應，我們事先只告訴你這是購物 app 的易用性測試，沒有告知之後會詢問廣告內容。任務的對錯也不會用來評比個人表現。若事先告知真實目的，大家會刻意去記廣告，就無法得到真實的結果。對此我們深感抱歉，也請不要把研究內容告訴其他可能參與的人。</p>' +
       '<p>畫面中的 app、品牌與商品皆為虛構，「商品選擇」一題僅為假設性的問題，不會實際贈送商品。你的資料完全匿名，僅用於課程報告。</p>' +
       '<p class="note">若有任何疑問，請聯絡：' + esc(C.CONTACT) + '</p>' +
       '<p id="status" class="note">資料上傳中，請稍候，先不要關閉此頁面…</p>' +
