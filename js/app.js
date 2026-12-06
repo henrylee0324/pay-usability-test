@@ -341,7 +341,6 @@
   function buildData() {
     var a = S.ans, d = {};
     var picked = a.recog === '' ? [] : a.recog.filter(function (x) { return x !== 'none'; });
-    var chosen = a.gift || [];
     d.pid = S.pid; d.started_at = S.startedAt; d.finished_at = new Date().toISOString();
     d.duration_s = Math.round((Date.parse(d.finished_at) - Date.parse(d.started_at)) / 1000);
     d.position = S.position;
@@ -351,11 +350,11 @@
     d.ua = navigator.userAgent;
     d.practice_task_ms = S.practice.task_ms; d.practice_ad_view_ms = S.practice.ad_view_ms; d.practice_correct = S.practice.correct;
 
-    var hits = 0, hitsRel = 0, hitsIrr = 0, chosenExp = 0;
+    var hits = 0, hitsRel = 0, hitsIrr = 0;
     S.targets.forEach(function (t, i) {
       var k = 'r' + (i + 1) + '_', r = S.rounds[i], p = t.product;
-      var rec = picked.indexOf(p.id) >= 0 ? 1 : 0, ch = chosen.indexOf(p.id) >= 0 ? 1 : 0;
-      hits += rec; chosenExp += ch; if (t.type === 'rel') hitsRel += rec; else hitsIrr += rec;
+      var rec = picked.indexOf(p.id) >= 0 ? 1 : 0;
+      hits += rec; if (t.type === 'rel') hitsRel += rec; else hitsIrr += rec;
       d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'list'] = r.list; d[k + 'relevance'] = t.type;
       d[k + 'target'] = r.target; d[k + 'target_pos'] = r.target_pos;
       d[k + 'task_ms'] = r.task_ms; d[k + 'ad_view_ms'] = r.ad_view_ms; d[k + 'ad_seen'] = r.ad_seen;
@@ -365,20 +364,16 @@
       d[k + 'price_correct'] = rec ? (String(a['price_' + p.id]) === String(p.price) ? 1 : 0) : '';
       RATINGS.forEach(function (x) { d[k + x] = a[x + '_' + p.id]; });
       d[k + 'relcheck'] = a['relcheck_' + p.id];
-      d[k + 'chosen'] = ch;
     });
     var fa = 0;
     S.foils.forEach(function (f, i) {
       var k = 'f' + (i + 1) + '_', p = f.product, rec = picked.indexOf(p.id) >= 0 ? 1 : 0;
       fa += rec;
       d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'recog'] = rec;
-      
-      d[k + 'chosen'] = chosen.indexOf(p.id) >= 0 ? 1 : 0;
     });
     d.recog_selected = picked.join(',');
     d.hits = hits; d.false_alarms = fa; d.recog_score = hits - fa;
     d.hits_rel = hitsRel; d.hits_irr = hitsIrr;
-    d.gift_selected = chosen.join(','); d.chosen_exposed = chosenExp;
     d.n_correct = S.rounds.reduce(function (n, r) { return n + r.correct; }, 0);
     d.low_accuracy = d.n_correct <= 1 ? 1 : 0;   // 排除標準：4 回合只答對 0 或 1 回合
 
@@ -525,11 +520,6 @@
       likert('in_6', '多餘的') +
       likert('in_7', '與畫面格格不入的')));
 
-    // 8c. 商品選擇（行為指標）：8 個廣告商品中選 2 個，看曝光過的是否較常被選
-    Object.assign(S.ans, await form('<h2>商品選擇</h2>' +
-      choice('gift', '假設你可以免費獲得以下其中 <b>2 項</b>商品，你會選哪 2 項？（請剛好勾選 2 項）',
-        shuffle(C.PRODUCTS).map(function (p) { return [p.id, p.brand + ' ' + p.name, p.img]; }), true, 2)));
-
     // 9. 廣告評價：只評曝光過的 4 則（未曝光的不評，以縮短問卷），廣告態度（MacKenzie & Lutz, 1989）與點擊意願
     var order = shuffle(S.targets);
     for (var k = 0; k < order.length; k++) {
@@ -541,7 +531,7 @@
         likert('ad1_' + p.id, '', '不好的', '好的') +
         likert('ad2_' + p.id, '', '令人不愉快的', '令人愉快的') +
         likert('ad3_' + p.id, '', '不喜歡的', '喜歡的') +
-        likert('ci_' + p.id, '如果在 app 中看到這則廣告，我會想點進去看這個商品。')));
+        likert('ci_' + p.id, '剛才在找指定商品時，如果時間允許，我會想點進這則廣告看看。')));
     }
 
     // 9b. 操弄檢核：曝光過的 4 則廣告與當時任務的相關性。放在所有廣告評價之後，避免洩漏哪些廣告曾經出現。
@@ -577,7 +567,7 @@
     show('<h1>感謝你的參與</h1>' +
       '<p>在此向你說明本研究的真實目的：我們想了解在使用者有明確目標（例如要挑出符合條件的商品）的情況下，<b>廣告是固定在畫面上還是混在商品列表之中，以及廣告商品與要找的商品是否相關，如何影響人們對廣告的記憶與感受</b>。</p>' +
       '<p>為了觀察自然狀態下的反應，我們事先只告訴你這是購物 app 的易用性測試，沒有告知之後會詢問廣告內容。任務的對錯也不會用來評比個人表現。若事先告知真實目的，大家會刻意去記廣告，就無法得到真實的結果。對此我們深感抱歉，也請不要把研究內容告訴其他可能參與的人。</p>' +
-      '<p>畫面中的 app、品牌與商品皆為虛構，「商品選擇」一題僅為假設性的問題，不會實際贈送商品。你的資料完全匿名，僅用於課程報告。</p>' +
+      '<p>畫面中的 app、品牌與商品皆為虛構。你的資料完全匿名，僅用於課程報告。</p>' +
       '<p class="note">若有任何疑問，請聯絡：' + esc(C.CONTACT) + '</p>' +
       '<p id="status" class="note">資料上傳中，請稍候，先不要關閉此頁面…</p>' +
       '<button class="secondary" id="retry" hidden>重新上傳</button>' +
