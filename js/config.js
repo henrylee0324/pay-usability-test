@@ -11,14 +11,15 @@ window.CONFIG = {
 
   // 混入組：廣告插在第幾項商品之後（只有一則，隨列表一起滑動，沒有固定效果）。
   // 商品數與廣告位置是配合螢幕高度算出來的：每份列表 7 項商品、廣告在第 3 項之後，一列 96 px。
-  // 列表可視高度 480 px 以上（一般手機）時，一開始廣告完整在畫面內，滑到最底時廣告仍完整留在畫面上方；
-  // 432 到 480 px 時滑到底還露出一半以上；更矮的螢幕（如 iPhone SE，約 390 px）滑到底會看不到廣告。
+  // 廣告是 3:1 的橫幅圖，高度為螢幕寬度的三分之一（390 px 寬的手機約 130 px）。
+  // 滑到最底時，廣告下方有 4 列商品（384 px）。以 390 px 寬的手機來說，列表可視高度 514 px 以上時廣告完整留在畫面上方，
+  // 449 到 514 px 時還露出一半以上；更矮的螢幕（如 iPhone SE）滑到底會看不到廣告。
   // 增加商品數或把廣告往前移，滑到底時廣告就會消失；要改請同時檢查兩個數字。
   FEED_AD_AFTER: 3,
 
   // 正式回合：依序進行，所有受試者相同。
   // ad 為「相關」組看到的廣告（與列表同小類的商品）；irr 為「無關」組看到的廣告（與購物無關的數位服務）。
-  // 四則廣告的價格都是 $199，版面相同。
+  // 四則廣告的價格都是 $199，都是 3:1 的橫幅圖（img/ad_<編號>.jpg，1170×390），「廣告」標示已印在圖上。
   ROUNDS: [
     { list: 'g1', ad: 'p9', irr: 's1' },
     { list: 't1', ad: 'q1', irr: 's2' }
@@ -28,6 +29,9 @@ window.CONFIG = {
   LIST_IMG: true,
 
   // 事後說明頁顯示的聯絡方式
+  // 抽獎說明（顯示在同意頁與最後一頁）。prizes 留空陣列就不顯示抽獎、也不詢問 Email。
+  LOTTERY: { prizes: ['大獎：1,000 元現金，1 名', '小獎：100 元現金，5 名'] },
+
   CONTACT: 'henrylee0324@gmail.com',
 
   // 12 個虛構的廣告。cat: 'g' 為食品，'t' 為 3C 配件，'s' 為數位服務（遊戲、串流）；sub 為小類。
@@ -35,17 +39,17 @@ window.CONFIG = {
   // 數位服務只當「無關」廣告：s1、s2 曝光，s3、s4 是同性質的干擾項（避免只憑「看過遊戲廣告」就能答對）。
   // 相關性不是商品本身的屬性：廣告商品的小類與當回合商品列表的小類相同為「相關」，大類不同為「無關」。
   PRODUCTS: [
-    { id: 'p9', spec: '20 入', cat: 'g', sub: 'drink', brand: '山嵐', name: '烏龍茶包', icon: '🍵', price: 199, img: 'img/p9.jpg' },
+    { id: 'p9', spec: '20 入', cat: 'g', sub: 'drink', brand: '山嵐', name: '烏龍茶包', icon: '🍵', price: 199, img: 'img/p9.jpg', banner: 'img/ad_p9.jpg' },
     { id: 'p3', spec: '10 入', cat: 'g', sub: 'drink', brand: '晨焙', name: '濾掛咖啡', icon: '☕', price: 179, img: 'img/p3.jpg' },
     { id: 'p4', spec: '300 g', cat: 'g', sub: 'snack', brand: '禾田屋', name: '燕麥餅乾', icon: '🍪', price: 169, img: 'img/p4.jpg' },
     { id: 'p8', spec: '200 g', cat: 'g', sub: 'snack', brand: '脆樂', name: '綜合堅果', icon: '🥜', price: 229, img: 'img/p8.jpg' },
-    { id: 'q1', spec: '防摔', cat: 't', sub: 't', brand: '立方', name: '手機保護殼', icon: '📱', price: 199, img: 'img/q1.jpg' },
+    { id: 'q1', spec: '防摔', cat: 't', sub: 't', brand: '立方', name: '手機保護殼', icon: '📱', price: 199, img: 'img/q1.jpg', banner: 'img/ad_q1.jpg' },
     { id: 'q2', spec: '1 公尺', cat: 't', sub: 't', brand: '木星', name: '快充傳輸線', icon: '🔌', price: 179, img: 'img/q2.jpg' },
     { id: 'q4', spec: '2 片裝', cat: 't', sub: 't', brand: '方舟', name: '螢幕保護貼', icon: '🔲', price: 169, img: 'img/q4.jpg' },
     { id: 'q3', spec: '2.4 GHz', cat: 't', sub: 't', brand: '月光', name: '無線滑鼠', icon: '🖱️', price: 229, img: 'img/q3.jpg' },
     // img 留空時顯示 icon 的 emoji。s3、s4 只出現在再認題的文字選項，不需要圖片。
-    { id: 's1', spec: '新手禮包', cat: 's', sub: 'game', brand: '星空之旅', name: '手機遊戲', icon: '🎮', price: 199, img: 'img/s1.jpg' },
-    { id: 's2', spec: '月訂閱', cat: 's', sub: 'stream', brand: '映界', name: '影音串流', icon: '🎬', price: 199, img: 'img/s2.jpg' },
+    { id: 's1', spec: '新手禮包', cat: 's', sub: 'game', brand: '星空之旅', name: '手機遊戲', icon: '🎮', price: 199, img: 'img/s1.jpg', banner: 'img/ad_s1.jpg' },
+    { id: 's2', spec: '月訂閱', cat: 's', sub: 'stream', brand: '映界', name: '影音串流', icon: '🎬', price: 199, img: 'img/s2.jpg', banner: 'img/ad_s2.jpg' },
     { id: 's3', spec: '首儲禮包', cat: 's', sub: 'game', brand: '龍焰戰紀', name: '手機遊戲', icon: '🐉', price: 179, img: '' },
     { id: 's4', spec: '月訂閱', cat: 's', sub: 'stream', brand: '樂流', name: '音樂串流', icon: '🎵', price: 169, img: '' }
   ],

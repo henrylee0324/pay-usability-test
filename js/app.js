@@ -185,6 +185,7 @@
 
   // 廣告橫幅：固定組與混入組使用完全相同的元件，尺寸與一列商品相同。
   function adHTML(p) {
+    if (p.banner) return '<div class="ad ad-banner"><img src="' + esc(p.banner) + '" alt="' + esc(p.brand + ' ' + p.name) + ' 廣告"></div>';
     return '<div class="ad"><div class="ad-icon">' + pic(p) + '</div><div class="ad-body">' +
       '<div class="ad-title">' + esc(p.brand) + ' ' + esc(p.name) + '</div>' +
       '<div class="pspec">' + esc(p.spec || '') + '</div>' +
@@ -432,7 +433,9 @@
     await info('<h1>購物 App 易用性測試</h1>' +
       '<p>你好，我們是修習研究方法課程的學生，正在進行一項關於購物 app 介面易用性的研究。</p>' +
       '<p>你將操作一個測試版的購物 app 完成幾次找商品的任務，並回答一些問題，全程約 5 分鐘。</p>' +
-      '<p><b>資料上傳說明：</b>你的操作紀錄與作答內容（包含最後的年齡層、性別等基本資料）會上傳並儲存，供本課程的研究分析使用。本研究完全匿名，不會蒐集姓名、帳號或其他可辨識個人身分的資料，結果僅用於課程報告。</p>' +
+      lotteryHTML() +
+      '<p><b>資料上傳說明：</b>你的操作紀錄與作答內容（包含最後的年齡層、性別等基本資料）會上傳並儲存，供本課程的研究分析使用。作答內容完全匿名，不會蒐集姓名、帳號或其他可辨識個人身分的資料，結果僅用於課程報告。' +
+      (hasLottery() ? '若你選擇留下 Email 參加抽獎，信箱會與作答內容分開儲存。' : '') + '</p>' +
       '<p>你可以隨時關閉頁面退出，中途退出的資料不會被使用，也不會有任何影響。</p>' +
       '<p class="note">請在安靜、不被打擾的環境下一次完成，過程中請勿重新整理頁面。</p>', '我同意參與並上傳作答資料，開始');
     S.priorStarts = parseInt(store('hci_starts3') || '0', 10);
@@ -521,13 +524,13 @@
     for (var k = 0; k < order.length; k++) {
       var p = order[k].product;
       Object.assign(S.ans, await form('<h2>廣告評價（' + (k + 1) + ' / ' + order.length + '）</h2>' +
-        '<p class="note">這則廣告曾出現在剛才的 app 畫面中。請看完後作答。</p>' +
+        '<p class="note">你剛才在「' + esc(order[k].list.title) + '」分類中找「' + esc(order[k].list.task) + '」時，畫面上出現過這則廣告。請看完後作答。</p>' +
         '<div style="margin:0 -20px 8px">' + adHTML(p) + '</div>' +
         '<p class="qt">我對這則廣告的整體感覺是：</p>' +
         likert('ad1_' + p.id, '', '不好的', '好的') +
         likert('ad2_' + p.id, '', '令人不愉快的', '令人愉快的') +
         likert('ad3_' + p.id, '', '不喜歡的', '喜歡的') +
-        '<p class="qt">看了這則廣告後，對於廣告中的這項商品：</p>' +
+        '<p class="qt">你在「' + esc(order[k].list.title) + '」分類選購商品的時候，看到了這則廣告。對於廣告中的這項商品：</p>' +
         likert('pi1_' + p.id, '', '完全不打算購買', '非常打算購買') +
         likert('pi2_' + p.id, '', '購買興趣非常低', '購買興趣非常高') +
         likert('pi3_' + p.id, '', '大概不會買', '大概會買') +
@@ -570,15 +573,25 @@
     debrief(data);
   }
 
+  function hasLottery() { return !!(C.LOTTERY && C.LOTTERY.prizes && C.LOTTERY.prizes.length); }
+  function lotteryHTML() {
+    if (!hasLottery()) return '';
+    return '<div class="lottery"><b>🎁 完成問卷可參加抽獎</b>' +
+      C.LOTTERY.prizes.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') +
+      '<p>問卷最後可自由選擇是否留下 Email 參加抽獎；信箱只用於聯繫中獎者，不會與作答內容一起分析。</p></div>';
+  }
+
   function debrief(data) {
     show('<h1>感謝你的參與</h1>' +
-      '<p>在此向你說明本研究的真實目的：我們想了解在使用者有明確目標（例如要挑出符合條件的商品）的情況下，<b>廣告是固定在畫面上還是混在商品列表之中，以及廣告商品與要找的商品是否相關，如何影響人們對廣告的記憶與感受</b>。</p>' +
-      '<p>為了觀察自然狀態下的反應，我們事先只告訴你這是購物 app 的易用性測試，沒有告知之後會詢問廣告內容。任務的對錯也不會用來評比個人表現。若事先告知真實目的，大家會刻意去記廣告，就無法得到真實的結果。對此我們深感抱歉，也請不要把研究內容告訴其他可能參與的人。</p>' +
-      '<p>畫面中的 app、品牌與商品皆為虛構。你的資料完全匿名，僅用於課程報告。</p>' +
+      '<p>畫面中的 app、品牌與商品皆為虛構。你的作答資料完全匿名，僅用於課程報告。</p>' +
       '<p class="note">若有任何疑問，請聯絡：' + esc(C.CONTACT) + '</p>' +
       '<p id="status" class="note">資料上傳中，請稍候，先不要關閉此頁面…</p>' +
       '<button class="secondary" id="retry" hidden>重新上傳</button>' +
-      '<button class="secondary" id="withdraw" hidden>我不同意，請撤回我的資料</button>' +
+      (hasLottery() ? '<div class="lottery" id="lot" hidden><b>🎁 參加抽獎（自由選擇）</b>' +
+        '<p>想參加抽獎的話，請留下 Email。信箱只用於聯繫中獎者，與作答內容分開儲存，不會一起分析。</p>' +
+        '<input type="email" id="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com">' +
+        '<button class="secondary" id="lotsend">送出 Email</button><p class="note" id="lotmsg" hidden></p></div>' : '') +
+      '<button class="secondary" id="withdraw" hidden>撤回我的資料</button>' +
       (C.ENDPOINT ? '' : '<pre class="debug" id="dump">' + esc(JSON.stringify(data, null, 1)) + '</pre>'));
     var status = $('#status'), retry = $('#retry'), withdrawn = false;
     function upload() {
@@ -590,14 +603,30 @@
         else status.textContent = '資料已送出，可以關閉此頁面。';
         status.dataset.result = r;
         $('#withdraw').hidden = false;
+        if (r !== 'fail' && $('#lot') && !lotDone) $('#lot').hidden = false;
       });
     }
+    // 抽獎 Email：另外送出，不帶受試者編號，後端寫在獨立的「lottery」工作表。
+    var lotDone = false;
+    if ($('#lot')) $('#lotsend').onclick = function () {
+      var v = $('#email').value.trim(), msg = $('#lotmsg');
+      msg.hidden = false;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { msg.textContent = '請輸入正確的 Email。'; return; }
+      $('#lotsend').disabled = true; msg.textContent = '送出中…';
+      send({ event: 'lottery', email: v }).then(function (r) {
+        if (r === 'fail') { msg.textContent = '送出失敗，請確認網路連線後再試一次。'; $('#lotsend').disabled = false; return; }
+        lotDone = true;
+        $('#email').disabled = true;
+        msg.textContent = r === 'test' ? '測試模式：Email 未上傳。' : '已收到，中獎的話我們會寫信通知你。';
+      });
+    };
     retry.onclick = upload;
     $('#withdraw').onclick = function () {
       withdrawn = true;
       send({ event: 'withdraw', pid: data.pid, position: data.position });
       try { localStorage.removeItem('hci_backup'); } catch (e) {}
-      show('<h1>已撤回</h1><p>我們會刪除你的資料，仍然感謝你撥空參與。</p>');
+      show('<h1>已撤回</h1><p>我們會刪除你的資料，仍然感謝你撥空參與。</p>' +
+        (lotDone ? '<p class="note">抽獎用的 Email 與作答資料分開儲存；若也想刪除，請來信：' + esc(C.CONTACT) + '</p>' : ''));
     };
     upload();
   }
