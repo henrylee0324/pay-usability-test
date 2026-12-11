@@ -198,7 +198,7 @@
   // 商品列表頁。order 為商品編號的呈現順序。
   // 混入組的廣告插在第 FEED_AD_AFTER 項商品之後，隨列表一起滑動。商品數與廣告位置的搭配見 config.js。
   function shopHTML(list, order, product) {
-    var ad = adHTML(product);
+    var ad = product ? adHTML(product) : '';   // 練習回合沒有廣告（product 為 null）
     var rows = order.map(function (id, i) {
       return rowHTML(item(list, id)) + (S.position === 'feed' && i === C.FEED_AD_AFTER - 1 ? ad : '');
     }).join('');
@@ -207,7 +207,7 @@
       '<div class="search" data-fn="search">' + ic('search') + '<span>搜尋商品</span></div>' +
       '<span class="iconbtn cartbtn" data-fn="cart">' + ic('cart') + (S.cart ? '<i>' + S.cart + '</i>' : '') + '</span></header>' +
       '<div class="catbar"><b>' + esc(list.title) + '</b><span>共 ' + order.length + ' 項商品</span><span class="sort" data-fn="sort">' + ic('filter') + '篩選</span><button class="peek" data-peek>查看任務</button></div>' +
-      '<div class="plist" id="plist">' + rows + '<div class="pend">已顯示全部商品</div></div>' +
+      '<div class="plist" id="plist">' + rows + '</div>' +
       (S.position === 'fixed' ? ad : '') +
       '<nav class="tabbar">' + TABS.map(function (t, i) {
         return '<button' + (i === 1 ? ' class="on"' : '') + ' data-fn="tab">' + ic(t[0]) + t[1] + '</button>';
@@ -221,7 +221,7 @@
     var target = item(list, list.target), n = list.items.length;
     // 商品依設定檔的順序呈現，所有受試者相同。
     var order = list.items.map(function (x) { return x[0]; });
-    var rec = { product: product.id, type: type, list: list.id, target: target.id, target_pos: order.indexOf(target.id) + 1,
+    var rec = { product: product ? product.id : '', type: type, list: list.id, target: target.id, target_pos: order.indexOf(target.id) + 1,
                 picked: '', correct: 0, first_pick: '', first_pick_ms: '', removes: 0, cart_opens: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0, plist_h: '', n_ads: 0 };
     return new Promise(function (resolve) {
       show('<div class="scenario"><div class="round">' + label + '</div>' +
@@ -339,7 +339,7 @@
     d.prior_starts = S.priorStarts;
     d.vw = window.innerWidth; d.vh = window.innerHeight; d.dpr = window.devicePixelRatio || 1;
     d.ua = navigator.userAgent;
-    d.practice_task_ms = S.practice.task_ms; d.practice_ad_view_ms = S.practice.ad_view_ms; d.practice_correct = S.practice.correct;
+    d.practice_task_ms = S.practice.task_ms; d.practice_correct = S.practice.correct;
 
     var hits = 0;
     S.targets.forEach(function (t, i) {
@@ -447,7 +447,8 @@
       '<p>這是測試版，<b>只開放商品列表</b>：請直接上下滑動列表來找商品。搜尋、篩選等其他功能尚未開放，點了不會有作用。</p>' +
       '<p>如果途中忘記條件，可以按列表上方的「<b>查看任務</b>」。</p>' +
       '<p>先進行 1 次練習，練習結束時會告訴你正確答案。</p>', '開始練習');
-    S.practice = await runRound('練習回合', C.PRACTICE_LIST, C.FILLER_AD, 'practice');
+    // 練習回合不放廣告：兩組的練習畫面完全相同，廣告只在正式回合出現。
+    S.practice = await runRound('練習回合', C.PRACTICE_LIST, null, 'practice');
 
     // 3. 正式回合（之後才進入問卷，回合之間不插入任何題目）
     await info('<h2>練習結束</h2><p>接下來是正式的 ' + S.targets.length + ' 次任務。正式任務不會顯示答案，請仔細比較後再選。</p>', '開始正式回合');
