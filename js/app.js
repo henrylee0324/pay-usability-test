@@ -145,27 +145,20 @@
   // ---------- 受試者狀態與隨機分派 ----------
   var S = { pid: uid(), startedAt: new Date().toISOString(), rounds: [], ans: {} };
 
+  // 2 × 2 受試者間設計：位置（fixed／feed）× 相關性（rel／irr），每人只落在四種組合之一。
+  // 回合、列表、商品排序與廣告商品對所有人都相同（見 CONFIG.ROUNDS）；
+  // 「相關」組每回合看到與列表同小類的商品廣告，「無關」組看到與購物無關的數位服務廣告（遊戲、影音串流）。
   function assign() {
-    var forced = DEBUG && qs.get('pos');
-    S.position = (forced === 'fixed' || forced === 'feed') ? forced : (Math.random() < 0.5 ? 'fixed' : 'feed');
-    // 4 份列表各用一次。每一大類（g 食品／t 3C）的兩份列表中，隨機一份配「相關」廣告、另一份配「無關」廣告。
-    // 相關廣告：與該列表同小類（飲料列表配飲料廣告、零食列表配零食廣告）的商品中隨機取 1 個。
-    // 無關廣告：另一大類剩下的商品中隨機取 1 個。每個商品擔任相關與無關的機率相同（各 1/4），其餘 2 個當再認干擾項。
-    var pool = { g: [], t: [] }, plan = [], relList = {}, irrList = {}, relAd = {}, irrAd = {};
-    ['g', 't'].forEach(function (cat) {
-      var lists = shuffle(C.LISTS.filter(function (l) { return l.cat === cat; }));
-      relList[cat] = lists[0]; irrList[cat] = lists[1];
-      var all = C.PRODUCTS.filter(function (p) { return p.cat === cat; });
-      relAd[cat] = shuffle(all.filter(function (p) { return p.sub === lists[0].sub; }))[0];
-      var rest = shuffle(all.filter(function (p) { return p !== relAd[cat]; }));
-      irrAd[cat] = rest[0]; pool[cat] = rest.slice(1);
+    var fp = DEBUG && qs.get('pos'), fr = DEBUG && qs.get('rel');
+    S.position = (fp === 'fixed' || fp === 'feed') ? fp : (Math.random() < 0.5 ? 'fixed' : 'feed');
+    S.relevance = (fr === 'rel' || fr === 'irr') ? fr : (Math.random() < 0.5 ? 'rel' : 'irr');
+    var R = C.ROUNDS, used = [];
+    S.targets = R.map(function (r, i) {
+      var ad = byId(S.relevance === 'rel' ? r.ad : r.irr);
+      used.push(ad.id);
+      return { product: ad, list: C.LISTS.filter(function (l) { return l.id === r.list; })[0], type: S.relevance };
     });
-    ['g', 't'].forEach(function (cat) {
-      var other = cat === 'g' ? 't' : 'g';
-      plan.push({ product: relAd[cat], list: relList[cat], type: 'rel' }, { product: irrAd[other], list: irrList[cat], type: 'irr' });
-    });
-    S.targets = shuffle(plan);
-    S.foils = shuffle(pool.g.concat(pool.t)).map(function (p) { return { product: p }; });
+    S.foils = C.PRODUCTS.filter(function (p) { return used.indexOf(p.id) < 0; }).map(function (p) { return { product: p }; });
     S.cart = 0;
   }
 
@@ -192,7 +185,7 @@
 
   // 廣告橫幅：固定組與混入組使用完全相同的元件，尺寸與一列商品相同。
   function adHTML(p) {
-    return '<div class="ad" id="ad"><div class="ad-icon">' + pic(p) + '</div><div class="ad-body">' +
+    return '<div class="ad"><div class="ad-icon">' + pic(p) + '</div><div class="ad-body">' +
       '<div class="ad-title">' + esc(p.brand) + ' ' + esc(p.name) + '</div>' +
       '<div class="pspec">' + esc(p.spec || '') + '</div>' +
       '<div class="ad-copy">特價 $' + p.price + '</div></div><span class="ad-tag">廣告</span></div>';
@@ -203,10 +196,11 @@
       '<button class="add" data-add="' + p.id + '">加入</button></div>';
   }
   // 商品列表頁。order 為商品編號的呈現順序。
+  // 混入組每隔 FEED_AD_EVERY 項商品插入一次同一則廣告，讓列表捲到任何位置時畫面上都有廣告。
   function shopHTML(list, order, product) {
     var ad = adHTML(product);
     var rows = order.map(function (id, i) {
-      return rowHTML(item(list, id)) + (S.position === 'feed' && i === C.FEED_AD_AFTER - 1 ? ad : '');
+      return rowHTML(item(list, id)) + (S.position === 'feed' && (i + 1) % C.FEED_AD_EVERY === 0 && i < order.length - 1 ? ad : '');
     }).join('');
     return '<div class="shop" id="shop">' +
       '<header class="topbar"><span class="iconbtn" data-fn="back">' + ic('back') + '</span>' +
@@ -225,16 +219,10 @@
   // 購物車頁蓋在列表之上，兩組相同；開啟期間不累計廣告曝光時間。
   function runRound(label, list, product, type) {
     var target = item(list, list.target), n = list.items.length;
-    // 4 個候選商品隨機分到列表的四段各一個，段內位置隨機；其餘商品隨機填入。
-    var order = new Array(n), cands = shuffle(list.cands);
-    cands.forEach(function (id, i) {
-      var lo = Math.floor(i * n / 4), hi = Math.floor((i + 1) * n / 4) - 1;
-      order[lo + Math.floor(Math.random() * (hi - lo + 1))] = id;
-    });
-    var rest = shuffle(list.items.map(function (x) { return x[0]; }).filter(function (id) { return list.cands.indexOf(id) < 0; }));
-    for (var j = 0; j < n; j++) if (!order[j]) order[j] = rest.shift();
+    // 商品依設定檔的順序呈現，所有受試者相同。
+    var order = list.items.map(function (x) { return x[0]; });
     var rec = { product: product.id, type: type, list: list.id, target: target.id, target_pos: order.indexOf(target.id) + 1,
-                picked: '', correct: 0, first_pick: '', first_pick_ms: '', removes: 0, cart_opens: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0 };
+                picked: '', correct: 0, first_pick: '', first_pick_ms: '', removes: 0, cart_opens: 0, peeks: 0, ad_clicks: 0, other_clicks: 0, ad_view_ms: 0, ad_seen: 0, scroll_max: 0, plist_h: '', n_ads: 0 };
     return new Promise(function (resolve) {
       show('<div class="scenario"><div class="round">' + label + '</div>' +
         '<div class="box">請在「' + esc(C.APP_NAME) + '」的<b>' + esc(list.title) + '</b>分類中，找出下面這項商品，<b>加入購物車並結帳</b>：' +
@@ -249,16 +237,19 @@
       function shop() {
         show(shopHTML(list, order, product), 'phone');
         var t0 = performance.now(), last = t0, done = false;
-        var plist = $('#plist'), ad = $('#ad');
-        // 每 100 毫秒檢查一次：廣告有一半以上的高度落在可視範圍內，就累計曝光時間。
+        var plist = $('#plist'), ads = [].slice.call(app.querySelectorAll('#shop .ad'));
+        rec.plist_h = plist.clientHeight; rec.n_ads = ads.length;
+        // 每 100 毫秒檢查一次：只要有任何一則廣告有一半以上的高度落在可視範圍內，就累計曝光時間。
         function visible() {
-          var a = ad.getBoundingClientRect();
           var box = S.position === 'feed' ? plist.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-          var h = Math.min(a.bottom, box.bottom) - Math.max(a.top, box.top);
-          return a.height > 0 && h >= a.height / 2;
+          return ads.some(function (ad) {
+            var a = ad.getBoundingClientRect();
+            var h = Math.min(a.bottom, box.bottom) - Math.max(a.top, box.top);
+            return a.height > 0 && h >= a.height / 2;
+          });
         }
         var timer = setInterval(function () {
-          if (done || !document.body.contains(ad)) { clearInterval(timer); return; }
+          if (done || !document.body.contains(plist)) { clearInterval(timer); return; }
           var now = performance.now();
           if (!inCart && visible() && !document.hidden) { rec.ad_view_ms += Math.round(now - last); rec.ad_seen = 1; }
           last = now;
@@ -337,28 +328,28 @@
   }
 
   // ---------- 資料整理與上傳 ----------
-  var RATINGS = ['ad1', 'ad2', 'ad3', 'ci'];
+  var RATINGS = ['ad1', 'ad2', 'ad3', 'pi1', 'pi2', 'pi3', 'ci'];
   function buildData() {
     var a = S.ans, d = {};
     var picked = a.recog === '' ? [] : a.recog.filter(function (x) { return x !== 'none'; });
     d.pid = S.pid; d.started_at = S.startedAt; d.finished_at = new Date().toISOString();
     d.duration_s = Math.round((Date.parse(d.finished_at) - Date.parse(d.started_at)) / 1000);
-    d.position = S.position;
+    d.position = S.position; d.relevance = S.relevance; d.cond = S.position + '_' + S.relevance;
     d.debug = DEBUG ? 1 : 0;
     d.prior_starts = S.priorStarts;
     d.vw = window.innerWidth; d.vh = window.innerHeight; d.dpr = window.devicePixelRatio || 1;
     d.ua = navigator.userAgent;
     d.practice_task_ms = S.practice.task_ms; d.practice_ad_view_ms = S.practice.ad_view_ms; d.practice_correct = S.practice.correct;
 
-    var hits = 0, hitsRel = 0, hitsIrr = 0;
+    var hits = 0;
     S.targets.forEach(function (t, i) {
       var k = 'r' + (i + 1) + '_', r = S.rounds[i], p = t.product;
       var rec = picked.indexOf(p.id) >= 0 ? 1 : 0;
-      hits += rec; if (t.type === 'rel') hitsRel += rec; else hitsIrr += rec;
-      d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'list'] = r.list; d[k + 'relevance'] = t.type;
+      hits += rec;
+      d[k + 'product'] = p.id; d[k + 'ad_cat'] = p.cat; d[k + 'list'] = r.list;
       d[k + 'target'] = r.target; d[k + 'target_pos'] = r.target_pos;
       d[k + 'task_ms'] = r.task_ms; d[k + 'ad_view_ms'] = r.ad_view_ms; d[k + 'ad_seen'] = r.ad_seen;
-      d[k + 'scroll_max'] = r.scroll_max; d[k + 'picked'] = r.picked; d[k + 'correct'] = r.correct; d[k + 'first_pick'] = r.first_pick; d[k + 'first_pick_ms'] = r.first_pick_ms; d[k + 'removes'] = r.removes; d[k + 'cart_opens'] = r.cart_opens; d[k + 'peeks'] = r.peeks;
+      d[k + 'scroll_max'] = r.scroll_max; d[k + 'plist_h'] = r.plist_h; d[k + 'n_ads'] = r.n_ads; d[k + 'picked'] = r.picked; d[k + 'correct'] = r.correct; d[k + 'first_pick'] = r.first_pick; d[k + 'first_pick_ms'] = r.first_pick_ms; d[k + 'removes'] = r.removes; d[k + 'cart_opens'] = r.cart_opens; d[k + 'peeks'] = r.peeks;
       d[k + 'ad_clicks'] = r.ad_clicks; d[k + 'other_clicks'] = r.other_clicks;
       d[k + 'recog'] = rec;
       d[k + 'price_correct'] = rec ? (String(a['price_' + p.id]) === String(p.price) ? 1 : 0) : '';
@@ -373,15 +364,16 @@
     });
     d.recog_selected = picked.join(',');
     d.hits = hits; d.false_alarms = fa; d.recog_score = hits - fa;
-    d.hits_rel = hitsRel; d.hits_irr = hitsIrr;
     d.n_correct = S.rounds.reduce(function (n, r) { return n + r.correct; }, 0);
-    d.low_accuracy = d.n_correct <= 1 ? 1 : 0;   // 排除標準：4 回合只答對 0 或 1 回合
+    d.low_accuracy = d.n_correct === 0 ? 1 : 0;   // 排除標準：2 回合都答錯
 
     ['umux_1', 'umux_2', 'sus_7', 'sus_9', 'saw_ads', 'recall_text',
      'att_1', 'att_2', 'att_3', 'av_1', 'av_2', 'av_3',
      'in_1', 'in_2', 'in_3', 'in_4', 'in_5', 'in_6', 'in_7', 'attn_check',
+     'pos_check', 'pc_1', 'pc_2',
      'age', 'gender', 'shop_freq', 'probe_text', 'expected_test'].forEach(function (k) { d[k] = a[k]; });
     d.attn_pass = a.attn_check === '2' ? 1 : 0;
+    d.pos_check_correct = a.pos_check === S.position ? 1 : 0;
     d.raw_json = JSON.stringify({ rounds: S.rounds, practice: S.practice, ans: a });
     return d;
   }
@@ -411,7 +403,7 @@
       show('<h1>請使用手機開啟</h1><p>本測試模擬手機 app 的操作，需要以手機瀏覽器進行。請用手機開啟此頁面的網址，謝謝。</p>');
       return;
     }
-    if (!DEBUG && store('hci_done2')) {
+    if (!DEBUG && store('hci_done3')) {
       show('<h1>你已經完成本測試</h1><p>每人只需參與一次，感謝你的協助。</p>');
       return;
     }
@@ -420,46 +412,46 @@
     window.addEventListener('popstate', function () { history.pushState(null, '', location.href); });
 
     assign();
-    // 版面預覽：?debug=1&preview=1&pos=fixed|feed&prod=p1…q4&list=g1|g2|t1|t2；preview=task 顯示任務卡
+    // 版面預覽：?debug=1&preview=1&pos=fixed|feed&prod=p9…q4、s1…s4&list=g1|g2|t1|t2；preview=task 顯示任務卡
     if (DEBUG && qs.get('preview')) {
       var pl = C.LISTS.filter(function (l) { return l.id === qs.get('list'); })[0] || C.LISTS[0];
       var pp = byId(qs.get('prod')) || C.PRODUCTS[0];
-      if (qs.get('preview') === 'task') { runRound('第 1 / 4 回合', pl, pp, 'rel'); return; }
+      if (qs.get('preview') === 'task') { runRound('第 1 / ' + S.targets.length + ' 回合', pl, pp, 'rel'); return; }
       runRound('預覽', pl, pp, 'rel'); $('#go').click();
       return;
     }
     if (DEBUG) {
       var b = document.createElement('div'); b.className = 'badge';
-      b.textContent = 'debug · ' + S.position + (C.ENDPOINT ? '' : ' · 未上傳');
+      b.textContent = 'debug · ' + S.position + ' · ' + S.relevance + (C.ENDPOINT ? '' : ' · 未上傳');
       document.body.appendChild(b);
     }
 
     // 1. 知情同意
     await info('<h1>購物 App 易用性測試</h1>' +
       '<p>你好，我們是修習研究方法課程的學生，正在進行一項關於購物 app 介面易用性的研究。</p>' +
-      '<p>你將操作一個測試版的購物 app 完成幾次找商品的任務，並回答一些問題，全程約 6 分鐘。</p>' +
+      '<p>你將操作一個測試版的購物 app 完成幾次找商品的任務，並回答一些問題，全程約 5 分鐘。</p>' +
       '<p><b>資料上傳說明：</b>你的操作紀錄與作答內容（包含最後的年齡層、性別等基本資料）會上傳並儲存，供本課程的研究分析使用。本研究完全匿名，不會蒐集姓名、帳號或其他可辨識個人身分的資料，結果僅用於課程報告。</p>' +
       '<p>你可以隨時關閉頁面退出，中途退出的資料不會被使用，也不會有任何影響。</p>' +
       '<p class="note">請在安靜、不被打擾的環境下一次完成，過程中請勿重新整理頁面。</p>', '我同意參與並上傳作答資料，開始');
-    S.priorStarts = parseInt(store('hci_starts2') || '0', 10);
-    store('hci_starts2', String(S.priorStarts + 1));
-    send({ event: 'start', pid: S.pid, position: S.position });
+    S.priorStarts = parseInt(store('hci_starts3') || '0', 10);
+    store('hci_starts3', String(S.priorStarts + 1));
+    send({ event: 'start', pid: S.pid, position: S.position + '_' + S.relevance });
 
     // 2. 說明與練習
     await info('<h2>操作說明</h2>' +
       '<p>我們正在測試購物 app「' + esc(C.APP_NAME) + '」的商品列表介面，想了解使用者在裡面<b>挑選商品的過程與感受</b>。</p>' +
-      '<p>你會完成 1 次練習與 4 次正式任務。每次會先給你一個條件（例如「容量至少 900 ml、價格最低的鮮乳」），請在商品列表中<b>比較各項商品</b>，找出符合條件的那一項，按下「加入」放進購物車，再到購物車結帳。</p>' +
+      '<p>你會完成 1 次練習與 ' + S.targets.length + ' 次正式任務。每次會先給你一個條件（例如「容量至少 900 ml、價格最低的鮮乳」），請在商品列表中<b>比較各項商品</b>，找出符合條件的那一項，按下「加入」放進購物車，再到購物車結帳。</p>' +
       '<p>按「加入」後，如果想換，可以按同一項商品的「<b>移除</b>」再選別的。確定後請點右上角的<b>購物車</b>，按「<b>結帳</b>」送出，結帳後就不能更改。不需要趕時間。</p>' +
       '<p>這是測試版，<b>只開放商品列表</b>：請直接上下滑動列表來找商品。搜尋、篩選等其他功能尚未開放，點了不會有作用。</p>' +
       '<p>如果途中忘記條件，可以按列表上方的「<b>查看任務</b>」。</p>' +
       '<p>先進行 1 次練習，練習結束時會告訴你正確答案。</p>', '開始練習');
     S.practice = await runRound('練習回合', C.PRACTICE_LIST, C.FILLER_AD, 'practice');
 
-    // 3. 正式 4 回合
-    await info('<h2>練習結束</h2><p>接下來是正式的 4 次任務。正式任務不會顯示答案，請仔細比較後再選。</p>', '開始正式回合');
-    for (var i = 0; i < 4; i++) {
+    // 3. 正式回合（之後才進入問卷，回合之間不插入任何題目）
+    await info('<h2>練習結束</h2><p>接下來是正式的 ' + S.targets.length + ' 次任務。正式任務不會顯示答案，請仔細比較後再選。</p>', '開始正式回合');
+    for (var i = 0; i < S.targets.length; i++) {
       var t = S.targets[i];
-      S.rounds.push(await runRound('第 ' + (i + 1) + ' / 4 回合', t.list, t.product, t.type));
+      S.rounds.push(await runRound('第 ' + (i + 1) + ' / ' + S.targets.length + ' 回合', t.list, t.product, t.type));
     }
 
     // 4. 對 app 的評價（UMUX-LITE 與 SUS 第 7、9 題）
@@ -520,7 +512,8 @@
       likert('in_6', '多餘的') +
       likert('in_7', '與畫面格格不入的')));
 
-    // 9. 廣告評價：只評曝光過的 4 則（未曝光的不評，以縮短問卷），廣告態度（MacKenzie & Lutz, 1989）與點擊意願
+    // 9. 廣告評價：只評曝光過的廣告（未曝光的不評），廣告態度（MacKenzie & Lutz, 1989）、
+    //    購買意願（改編自 Spears & Singh, 2004，取 3 題）與點擊意願
     var order = shuffle(S.targets);
     for (var k = 0; k < order.length; k++) {
       var p = order[k].product;
@@ -531,17 +524,28 @@
         likert('ad1_' + p.id, '', '不好的', '好的') +
         likert('ad2_' + p.id, '', '令人不愉快的', '令人愉快的') +
         likert('ad3_' + p.id, '', '不喜歡的', '喜歡的') +
+        '<p class="qt">看了這則廣告後，對於廣告中的這項商品：</p>' +
+        likert('pi1_' + p.id, '', '完全不打算購買', '非常打算購買') +
+        likert('pi2_' + p.id, '', '購買興趣非常低', '購買興趣非常高') +
+        likert('pi3_' + p.id, '', '大概不會買', '大概會買') +
         likert('ci_' + p.id, '剛才在找指定商品時，如果時間允許，我會想點進這則廣告看看。')));
     }
 
-    // 9b. 操弄檢核：曝光過的 4 則廣告與當時任務的相關性。放在所有廣告評價之後，避免洩漏哪些廣告曾經出現。
-    var rc = '<h2>廣告與任務的關係</h2><p class="note">以下 4 則廣告曾出現在剛才的任務中。</p>';
+    // 9b. 操弄檢核（相關性）：曝光過的廣告與當時任務的相關性。放在所有廣告評價之後，避免洩漏哪些廣告曾經出現。
+    var rc = '<h2>廣告與任務的關係</h2><p class="note">以下 ' + S.targets.length + ' 則廣告曾出現在剛才的任務中。</p>';
     S.targets.forEach(function (t) {
       rc += '<div class="block"><div style="margin:0 -20px 8px">' + adHTML(t.product) + '</div>' +
         '<p>這則廣告出現時，你正在「' + esc(t.list.title) + '」分類中找「' + esc(t.list.task) + '」。</p>' +
         likert('relcheck_' + t.product.id, '這則廣告的商品，與我當時要找的商品屬於同一個商品分類（例如同為飲料、同為零食，或同為 3C 配件）。') + '</div>';
     });
     Object.assign(S.ans, await form(rc));
+
+    // 9c. 操弄檢核（位置）：一題選擇題加兩題量表。必須排在所有記憶測驗之後。
+    Object.assign(S.ans, await form('<h2>廣告出現的方式</h2><p class="note">請回想剛才操作 app 時，畫面上廣告出現的方式。</p>' +
+      choice('pos_check', '剛才 app 畫面上的廣告，是以哪一種方式出現的？',
+        [['fixed', '固定在畫面下方，滑動商品列表時不會跟著移動'], ['feed', '夾在商品與商品之間，會隨著商品列表一起滑動'], ['dk', '沒有注意到／不記得']]) +
+      likert('pc_1', '滑動商品列表時，廣告一直停留在畫面上的同一個位置。') +
+      likert('pc_2', '廣告夾在商品與商品之間，隨著商品列表一起滑動。')));
 
     // 10. 探測題
     Object.assign(S.ans, await form('<h2>關於這個研究</h2>' +
@@ -559,7 +563,7 @@
     // 12. 事後說明與上傳
     var data = buildData();
     store('hci_backup', JSON.stringify(data));
-    store('hci_done2', '1');
+    store('hci_done3', '1');
     debrief(data);
   }
 
