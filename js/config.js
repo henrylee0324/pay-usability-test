@@ -41,9 +41,9 @@ window.CONFIG = {
     { id: 'q2', spec: '1 公尺', cat: 't', sub: 't', brand: '木星', name: '快充傳輸線', icon: '🔌', price: 179, img: 'img/q2.jpg' },
     { id: 'q4', spec: '2 片裝', cat: 't', sub: 't', brand: '方舟', name: '螢幕保護貼', icon: '🔲', price: 169, img: 'img/q4.jpg' },
     { id: 'q3', spec: '2.4 GHz', cat: 't', sub: 't', brand: '月光', name: '無線滑鼠', icon: '🖱️', price: 229, img: 'img/q3.jpg' },
-    // img 留空時顯示 icon 的 emoji；圖片做好後填入路徑（如 'img/s1.jpg'）。
-    { id: 's1', spec: '新手禮包', cat: 's', sub: 'game', brand: '星塵傳說', name: '手機遊戲', icon: '🎮', price: 199, img: '' },
-    { id: 's2', spec: '月訂閱', cat: 's', sub: 'stream', brand: '映界', name: '影音串流', icon: '🎬', price: 199, img: '' },
+    // img 留空時顯示 icon 的 emoji。s3、s4 只出現在再認題的文字選項，不需要圖片。
+    { id: 's1', spec: '新手禮包', cat: 's', sub: 'game', brand: '星空之旅', name: '手機遊戲', icon: '🎮', price: 199, img: 'img/s1.jpg' },
+    { id: 's2', spec: '月訂閱', cat: 's', sub: 'stream', brand: '映界', name: '影音串流', icon: '🎬', price: 199, img: 'img/s2.jpg' },
     { id: 's3', spec: '首儲禮包', cat: 's', sub: 'game', brand: '龍焰戰紀', name: '手機遊戲', icon: '🐉', price: 179, img: '' },
     { id: 's4', spec: '月訂閱', cat: 's', sub: 'stream', brand: '樂流', name: '音樂串流', icon: '🎵', price: 169, img: '' }
   ],
