@@ -196,7 +196,7 @@
       '<button class="add" data-add="' + p.id + '">加入</button></div>';
   }
   // 商品列表頁。order 為商品編號的呈現順序。
-  // 混入組的廣告插在第 FEED_AD_AFTER 項商品之後，以 CSS sticky 留在列表可視範圍內（見 style.css 的 .plist .ad）。
+  // 混入組的廣告插在第 FEED_AD_AFTER 項商品之後，隨列表一起滑動。商品數與廣告位置的搭配見 config.js。
   function shopHTML(list, order, product) {
     var ad = adHTML(product);
     var rows = order.map(function (id, i) {
@@ -545,9 +545,9 @@
     // 9c. 操弄檢核（位置）：一題選擇題加兩題量表。必須排在所有記憶測驗之後。
     Object.assign(S.ans, await form('<h2>廣告出現的方式</h2><p class="note">請回想剛才操作 app 時，畫面上廣告出現的方式。</p>' +
       choice('pos_check', '剛才 app 畫面上的廣告，是以哪一種方式出現的？',
-        [['fixed', '從頭到尾都固定在畫面最下方，位置沒有改變'], ['feed', '一開始夾在商品與商品之間，滑動列表時位置會跟著改變'], ['dk', '沒有注意到／不記得']]) +
+        [['fixed', '固定在畫面下方，滑動商品列表時不會跟著移動'], ['feed', '夾在商品與商品之間，會隨著商品列表一起滑動'], ['dk', '沒有注意到／不記得']]) +
       likert('pc_1', '滑動商品列表時，廣告一直停留在畫面上的同一個位置。') +
-      likert('pc_2', '廣告一開始夾在商品與商品之間，滑動列表時它的位置會跟著改變。')));
+      likert('pc_2', '廣告夾在商品與商品之間，隨著商品列表一起滑動。')));
 
     // 10. 探測題
     Object.assign(S.ans, await form('<h2>關於這個研究</h2>' +
