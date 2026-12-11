@@ -103,6 +103,8 @@ pre.debug { font-size: 11px; white-space: pre-wrap; word-break: break-all; backg
 .ad-copy { font-size: 15px; color: #c2410c; font-weight: 700; line-height: 1.45; }
 .ad-tag { position: absolute; right: 8px; top: 8px; font-size: 11px; line-height: 1.5; padding: 0 6px; border-radius: 4px; background: #0000001a; color: #52606d; }
 .shop > .ad { border-top: 1px solid #e4e7eb; border-bottom: 0; }
+/* 混入組：廣告夾在商品之間，隨列表移動，但不會離開列表的可視範圍 */
+.plist .ad { position: sticky; top: 0; bottom: 0; z-index: 2; }
 
 .tabbar { flex: none; height: 54px; display: flex; background: #fff; border-top: 1px solid #e4e7eb; }
 .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
